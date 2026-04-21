@@ -54,15 +54,16 @@ func ListDirectory(path string, f Flags) {
 
 	var filtered []os.DirEntry
 
-	// 1. Φιλτράρισμα (ShowAll)
+	// 1. Φιλτράρισμα (ShowAll -a)
 	for _, entry := range entries {
+		// Το ls εξ ορισμού κρύβει τα αρχεία που ξεκινούν με τελεία
 		if !f.ShowAll && entry.Name()[0] == '.' {
 			continue
 		}
 		filtered = append(filtered, entry)
 	}
 
-	// 2. Ταξινόμηση (Πάντα αλφαβητικά, ή κατά χρόνο αν υπάρχει το -t)
+	// 2. Ταξινόμηση (Πάντα αλφαβητικά ή με χρόνο -t)
 	sortEntries(filtered, f.SortByTime)
 
 	// 3. Αντιστροφή σειράς (-r)
@@ -77,11 +78,29 @@ func ListDirectory(path string, f Flags) {
 		fmt.Printf("%s:\n", path)
 	}
 
-	for _, entry := range filtered {
-		// Εδώ θα μπει η λογική για το -l αργότερα
-		fmt.Print(entry.Name(), "  ")
+	// Υπολογισμός TOTAL για το -l
+	if f.LongFormat && len(filtered) > 0 {
+		var total int64
+		for _, entry := range filtered {
+			info, _ := entry.Info()
+			stat := info.Sys().(*syscall.Stat_t)
+			// Το blocks στο syscall είναι συνήθως σε μονάδες των 512 bytes
+			total += stat.Blocks
+		}
+		fmt.Printf("total %d\n", total)
 	}
-	fmt.Println()
+
+	for _, entry := range filtered {
+		if f.LongFormat {
+			PrintLongFormat(entry, path)
+		} else {
+			fmt.Print(entry.Name(), "  ")
+		}
+	}
+    
+	if !f.LongFormat {
+		fmt.Println()
+	}
 
 	// 5. Αναδρομή (-R)
 	if f.Recursive {
@@ -94,4 +113,5 @@ func ListDirectory(path string, f Flags) {
 		}
 	}
 }
+
 
