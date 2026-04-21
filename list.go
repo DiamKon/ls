@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"syscall"
 )
 
 // Αντικαθιστά το filepath.Join
@@ -97,7 +98,7 @@ func ListDirectory(path string, f Flags) {
 			fmt.Print(entry.Name(), "  ")
 		}
 	}
-    
+
 	if !f.LongFormat {
 		fmt.Println()
 	}
@@ -107,11 +108,9 @@ func ListDirectory(path string, f Flags) {
 		for _, entry := range filtered {
 			if entry.IsDir() {
 				newPath := joinPath(path, entry.Name())
-				fmt.Println() 
+				fmt.Println()
 				ListDirectory(newPath, f)
 			}
 		}
 	}
 }
-
-

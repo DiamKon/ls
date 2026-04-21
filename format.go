@@ -1,42 +1,42 @@
+package main
+
 import (
-    "fmt"
+	"fmt"
 	"os"
-	"os/user"    // Για να μετατρέπουμε το UID σε όνομα χρήστη (π.χ. "root")
-	"syscall"    // Για να παίρνουμε τα low-level metadata (links, uid, gid)
+	"os/user" // Για να μετατρέπουμε το UID σε όνομα χρήστη (π.χ. "root")
 	"strconv"
-	"time" 
+	"syscall" // Για να παίρνουμε τα low-level metadata (links, uid, gid)
 )
 
 func PrintLongFormat(entry os.DirEntry, path string) {
-    // Χρησιμοποιούμε το joinPath που φτιάξαμε για να έχουμε το πλήρες path του αρχείου
-    fullPath := joinPath(path, entry.Name())
-    
-    // Lstat αντί για Info για να μην ακολουθεί τα Symbolic Links (όπως το ls)
-    info, err := os.Lstat(fullPath)
-    if err != nil {
-        return
-    }
+	// Χρησιμοποιούμε το joinPath που φτιάξαμε για να έχουμε το πλήρες path του αρχείου
+	fullPath := joinPath(path, entry.Name())
 
-    stat := info.Sys().(*syscall.Stat_t)
+	// Lstat αντί για Info για να μην ακολουθεί τα Symbolic Links (όπως το ls)
+	info, err := os.Lstat(fullPath)
+	if err != nil {
+		return
+	}
 
-    // Permissions
-    mode := info.Mode().String()
+	stat := info.Sys().(*syscall.Stat_t)
 
-    // Owner & Group με έλεγχο σφαλμάτων
-    userName := strconv.FormatUint(uint64(stat.Uid), 10)
-    if u, err := user.LookupId(userName); err == nil {
-        userName = u.Username
-    }
+	// Permissions
+	mode := info.Mode().String()
 
-    groupName := strconv.FormatUint(uint64(stat.Gid), 10)
-    if g, err := user.LookupGroupId(groupName); err == nil {
-        groupName = g.Name
-    }
+	// Owner & Group με έλεγχο σφαλμάτων
+	userName := strconv.FormatUint(uint64(stat.Uid), 10)
+	if u, err := user.LookupId(userName); err == nil {
+		userName = u.Username
+	}
 
-    // Ημερομηνία
-    modTime := info.ModTime().Format("Jan _2 15:04")
+	groupName := strconv.FormatUint(uint64(stat.Gid), 10)
+	if g, err := user.LookupGroupId(groupName); err == nil {
+		groupName = g.Name
+	}
 
-    fmt.Printf("%s %3d %-8s %-8s %8d %s %s\n",
-        mode, stat.Nlink, userName, groupName, info.Size(), modTime, entry.Name())
+	// Ημερομηνία
+	modTime := info.ModTime().Format("Jan _2 15:04")
+
+	fmt.Printf("%s %3d %-8s %-8s %8d %s %s\n",
+		mode, stat.Nlink, userName, groupName, info.Size(), modTime, entry.Name())
 }
-
