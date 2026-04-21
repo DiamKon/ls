@@ -3,9 +3,47 @@ package main
 import (
 	"fmt"
 	"os"
-	"path/filepath" // Χρήσιμο για να ενώνουμε paths
-	"sort"
 )
+
+// Αντικαθιστά το filepath.Join
+func joinPath(dir, file string) string {
+	if len(dir) == 0 {
+		return file
+	}
+	// Αν ο φάκελος δεν τελειώνει ήδη σε /, το προσθέτουμε
+	if dir[len(dir)-1] == '/' {
+		return dir + file
+	}
+	return dir + "/" + file
+}
+
+// Δικός μας Bubble Sort για να αντικαταστήσει το package sort
+func sortEntries(entries []os.DirEntry, sortByTime bool) {
+	n := len(entries)
+	for i := 0; i < n-1; i++ {
+		for j := 0; j < n-i-1; j++ {
+			shouldSwap := false
+
+			if sortByTime {
+				infoI, _ := entries[j].Info()
+				infoJ, _ := entries[j+1].Info()
+				// Αν ο χρόνος του J είναι μεταγενέστερος του I, αλλάζουμε (νεότερα πρώτα)
+				if infoI.ModTime().Before(infoJ.ModTime()) {
+					shouldSwap = true
+				}
+			} else {
+				// Αλφαβητική ταξινόμηση (A-Z)
+				if entries[j].Name() > entries[j+1].Name() {
+					shouldSwap = true
+				}
+			}
+
+			if shouldSwap {
+				entries[j], entries[j+1] = entries[j+1], entries[j]
+			}
+		}
+	}
+}
 
 func ListDirectory(path string, f Flags) {
 	entries, err := os.ReadDir(path)
@@ -24,14 +62,8 @@ func ListDirectory(path string, f Flags) {
 		filtered = append(filtered, entry)
 	}
 
-	// 2. Ταξινόμηση κατά χρόνο (-t)
-	if f.SortByTime {
-		sort.Slice(filtered, func(i, j int) bool {
-			infoI, _ := filtered[i].Info()
-			infoJ, _ := filtered[j].Info()
-			return infoI.ModTime().After(infoJ.ModTime())
-		})
-	}
+	// 2. Ταξινόμηση (Πάντα αλφαβητικά, ή κατά χρόνο αν υπάρχει το -t)
+	sortEntries(filtered, f.SortByTime)
 
 	// 3. Αντιστροφή σειράς (-r)
 	if f.Reverse {
@@ -40,12 +72,13 @@ func ListDirectory(path string, f Flags) {
 		}
 	}
 
-	// 4. Εκτύπωση (Εδώ θα μπει αργότερα το -l)
+	// 4. Εκτύπωση
 	if f.Recursive {
-		fmt.Printf("%s:\n", path) // Το ls -R γράφει το όνομα του φακέλου πριν τα αρχεία
+		fmt.Printf("%s:\n", path)
 	}
 
 	for _, entry := range filtered {
+		// Εδώ θα μπει η λογική για το -l αργότερα
 		fmt.Print(entry.Name(), "  ")
 	}
 	fmt.Println()
@@ -54,11 +87,11 @@ func ListDirectory(path string, f Flags) {
 	if f.Recursive {
 		for _, entry := range filtered {
 			if entry.IsDir() {
-				// Φτιάχνουμε το νέο μονοπάτι, π.χ. "folder/subfolder"
-				newPath := filepath.Join(path, entry.Name())
-				fmt.Println() // Κενή γραμμή πριν τον επόμενο φάκελο
+				newPath := joinPath(path, entry.Name())
+				fmt.Println() 
 				ListDirectory(newPath, f)
 			}
 		}
 	}
 }
+
