@@ -1,10 +1,18 @@
-package main
+package utils
 
 import (
 	"fmt"
 	"os"
 	"syscall"
 )
+
+type Flags struct {
+	LongFormat bool
+	Recursive  bool
+	ShowAll    bool
+	Reverse    bool
+	SortByTime bool
+}
 
 // Αντικαθιστά το filepath.Join
 func joinPath(dir, file string) string {
@@ -55,60 +63,99 @@ func ListDirectory(path string, f Flags) {
 
 	var filtered []os.DirEntry
 
-	// 1. Φιλτράρισμα (ShowAll -a)
 	for _, entry := range entries {
-		// Το ls εξ ορισμού κρύβει τα αρχεία που ξεκινούν με τελεία
-		if !f.ShowAll && entry.Name()[0] == '.' {
+		name := entry.Name()
+
+		if !f.ShowAll && len(name) > 0 && name[0] == '.' {
 			continue
 		}
 		filtered = append(filtered, entry)
 	}
 
-	// 2. Ταξινόμηση (Πάντα αλφαβητικά ή με χρόνο -t)
+	// 2. Ταξινόμηση
 	sortEntries(filtered, f.SortByTime)
 
-	// 3. Αντιστροφή σειράς (-r)
+	// 3. Αντιστροφή (-r)
 	if f.Reverse {
 		for i, j := 0, len(filtered)-1; i < j; i, j = i+1, j-1 {
 			filtered[i], filtered[j] = filtered[j], filtered[i]
 		}
 	}
 
-	// 4. Εκτύπωση
+	// 4. Εμφάνιση του Path στην αναδρομή
 	if f.Recursive {
-		fmt.Printf("%s:\n", path)
 	}
 
-	// Υπολογισμός TOTAL για το -l
-	if f.LongFormat && len(filtered) > 0 {
+	// 5. Υπολογισμός TOTAL (μόνο αν έχει -l)
+	if f.LongFormat && (len(filtered) > 0 || f.ShowAll) {
 		var total int64
+
 		for _, entry := range filtered {
 			info, _ := entry.Info()
-			stat := info.Sys().(*syscall.Stat_t)
-			// Το blocks στο syscall είναι συνήθως σε μονάδες των 512 bytes
-			total += stat.Blocks
+			if stat, ok := info.Sys().(*syscall.Stat_t); ok {
+				total += stat.Blocks / 2
+			}
+		}
+
+		if f.ShowAll {
+			dot, _ := os.Stat(path)
+			dotDot, _ := os.Stat(joinPath(path, ".."))
+			if s, ok := dot.Sys().(*syscall.Stat_t); ok {
+				total += s.Blocks / 2
+			}
+			if s, ok := dotDot.Sys().(*syscall.Stat_t); ok {
+				total += s.Blocks / 2
+			}
 		}
 		fmt.Printf("total %d\n", total)
 	}
 
+	// 6. ΕΚΤΥΠΩΣΗ
+
+	printSpecial := func() {
+		if f.ShowAll {
+			dot, _ := os.Stat(path)
+			dotDot, _ := os.Stat(joinPath(path, ".."))
+			if f.LongFormat {
+				PrintLongFormat(dot, ".")
+				PrintLongFormat(dotDot, "..")
+			} else {
+				fmt.Print(".  ..  ")
+			}
+		}
+	}
+
+	if !f.Reverse {
+		printSpecial()
+	}
+
 	for _, entry := range filtered {
 		if f.LongFormat {
-			PrintLongFormat(entry, path)
+			info, _ := entry.Info()
+			PrintLongFormat(info, entry.Name())
 		} else {
 			fmt.Print(entry.Name(), "  ")
 		}
+	}
+
+	if f.Reverse {
+		printSpecial()
 	}
 
 	if !f.LongFormat {
 		fmt.Println()
 	}
 
-	// 5. Αναδρομή (-R)
+	// 7. ΑΝΑΔΡΟΜΗ (-R)
 	if f.Recursive {
 		for _, entry := range filtered {
 			if entry.IsDir() {
-				newPath := joinPath(path, entry.Name())
-				fmt.Println()
+				name := entry.Name()
+				if name == "." || name == ".." {
+					continue
+				}
+				newPath := joinPath(path, name)
+				fmt.Printf("\n%s:\n", newPath)
 				ListDirectory(newPath, f)
 			}
 		}

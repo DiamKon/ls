@@ -1,19 +1,42 @@
 package main
 
-type Flags struct {
-	LongFormat bool // -l
-	Recursive  bool // -R
-	ShowAll    bool // -a
-	Reverse    bool // -r
-	SortByTime bool // -t
-}
+import (
+	"fmt"
+	"os"
+
+	"myls/utils"
+)
 
 func main() {
-	// 1. Παίρνουμε τα flags και τα paths από την ParseFlags
-	myFlags, myPaths := ParseFlags() // Καλούμε την ParseFlags από το πακέτο parse
+	myFlags, myPaths := utils.ParseFlags()
 
-	// 2. Για κάθε path που βρήκαμε (π.χ. αν ο χρήστης έγραψε: ./my-ls folder1 folder2)
 	for _, path := range myPaths {
-		ListDirectory(path, myFlags) // Καλούμε την ListDirectory από το πακέτο list
+		// Χρησιμοποιούμε Lstat για να μην "πηδάει" τα links
+		info, err := os.Lstat(path)
+		if err != nil {
+			fmt.Printf("my-ls: %s: No such file or directory\n", path)
+			continue
+		}
+
+		// Αν είναι φάκελος, τρέξε τη ListDirectory
+		if info.IsDir() {
+			// Αν έχουμε πολλά paths, τύπωσε το όνομα του φακέλου (όπως το ls)
+			if len(myPaths) > 1 {
+				fmt.Printf("%s:\n", path)
+			}
+			utils.ListDirectory(path, myFlags)
+
+			// Αν έχουμε κι άλλα paths, άφησε μια κενή γραμμή ενδιάμεσα
+			if len(myPaths) > 1 {
+				fmt.Println()
+			}
+		} else {
+			// Αν είναι μεμονωμένο αρχείο
+			if myFlags.LongFormat {
+				utils.PrintLongFormat(info, path)
+			} else {
+				fmt.Println(path)
+			}
+		}
 	}
 }
